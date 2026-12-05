@@ -34,7 +34,6 @@ INSTALLED_APPS = [
 
     # Apps do CADÊ
     'apps.items',
-    'apps.donations',
     'apps.color',
     'apps.category',
     'apps.analysis',

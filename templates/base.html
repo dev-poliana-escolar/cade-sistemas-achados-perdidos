@@ -9,64 +9,79 @@
 
     <title>
         {% block title %}
-         {{ title }}
+            {{ title|default:"Cadê - Achados e Perdidos" }}
         {% endblock %}
     </title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+
     {% bootstrap_css %}
+    <link rel="stylesheet" href="{% static 'css/colors.css' %}">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 
 <body>
-<a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
-
-<header>
-    <div class="header-container">
-        <a href="{% if user.is_authenticated %}{% url 'items:found_items' %}{% else %}/{% endif %}" class="brand-link" aria-label="Cadê? Sistema de Achados e Perdidos">
-            Cadê?
-        </a>
+    <header class="navbar-wrapper">
+        <nav class="navbar" aria-label="Navegação principal">
+            <span class="navbar__logo">Cadê</span>
 
         {% if user.is_authenticated %}
-            <nav aria-label="Navegação principal">
-                {% if user.is_staff %}
-                    <!-- administradores -->
-                    <a href="{% url 'analysis:dashboard' %}">Painel</a>
-                    <a href="{% url 'analysis:pending_deliveries' %}">Entregas pendentes</a>
-                    <a href="{% url 'analysis:pending_reports' %}">Reportes de Perda</a>
-                {% else %}
-                    <!-- usuários comuns -->
-                    <a href="#">Minhas Inscrições em Sorteios</a>
-                {% endif %}
+            <button type="button" class="navbar-toggle" id="navToggle" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
 
-                <!-- todos os usuários logados -->
-                <a href="{% url 'report:my_reports' %}">Meus Reportes</a>
-                <a href="{% url 'items:found_items' %}">Itens Encontrados</a>
-                <a href="{% url 'report:create' %}">Reportar</a>
-                <a href="{% url 'items:donation_items' %}">Itens para Doação</a>
-                <a href="#">Sorteios</a>
-                <a href="{% url 'logout' %}">Sair</a>
-            </nav>
+            <ul class="nav-pills-list" id="navMenu">
+                {% with url_name=request.resolver_match.url_name app_name=request.resolver_match.app_name %}
+                    {% if user.is_staff %}
+                        <li class="nav-item">
+                            <a href="{% url 'analysis:dashboard' %}" class="nav-link {% if url_name == 'dashboard' %}active{% endif %}">Painel</a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{% url 'analysis:pending_deliveries' %}" class="nav-link {% if url_name == 'pending_deliveries' %}active{% endif %}">Entregas</a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{% url 'analysis:pending_reports' %}" class="nav-link {% if url_name == 'pending_reports' %}active{% endif %}">Análises</a>
+                        </li>
+                    {% endif %}
+
+                    <li class="nav-item">
+                        <a href="{% url 'items:found_items' %}" class="nav-link {% if url_name == 'found_items' %}active{% endif %}">Encontrados</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'report:create' %}" class="nav-link {% if app_name == 'report' and url_name == 'create' %}active{% endif %}">Reportar</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'report:my_reports' %}" class="nav-link {% if url_name == 'my_reports' %}active{% endif %}">Meus Reportes</a>
+                    </li>
+                    <li class="nav-item nav-item-logout">
+                        <a href="{% url 'logout' %}" class="nav-link link-logout">Sair</a>
+                    </li>
+                {% endwith %}
+            </ul>
+            {% endif %}
+        </nav>
+    </header>
+
+    <main>
+        {% if messages %}
+            <div class="messages" role="alert" aria-live="polite">
+                {% for message in messages %}
+                    <div class="message {{ message.tags }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
         {% endif %}
-    </div>
-</header>
 
-<main id="main-content" role="main">
+        {% block content %}
+        {% endblock %}
+    </main>
 
-    {% if messages %}
-        <div class="messages" role="alert" aria-live="polite">
-            {% for message in messages %}
-                <div class="message {{ message.tags }}">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    {% block content %}
-    {% endblock %}
-
-</main>
-
-{% bootstrap_javascript %}
+    {% bootstrap_javascript %}
+    <script src="{% static 'js/main.js' %}"></script>
 </body>
 </html>

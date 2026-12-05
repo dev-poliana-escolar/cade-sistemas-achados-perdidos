@@ -1,25 +1,25 @@
 {% extends 'base.html' %}
 {% load django_bootstrap5 %}
+
+{% block title %}
+    {{ title }}
+{% endblock %}
+
 {% block content %}
-
-<div class="card">
-
-    <h2>
-        Itens Encontrados
-    </h2>
-
-    {% for reporte in reportes %}
-
-        {% include 'partials/items/card.html' %}
-
-    {% empty %}
-
-        <p>
-            Nenhum item encontrado.
+<div>
+    <div class="mb-4">
+        <h2 class="mb-1">Itens Encontrados</h2>
+        <p class="text-muted small mb-0">
+            Para proteger o verdadeiro proprietário, descrições detalhadas e fotos não são exibidas. Identifique seu item presencialmente na <strong>COAPAC</strong>.
         </p>
+    </div>
 
-    {% endfor %}
-
+    <div class="items-grid">
+        {% for reporte in reportes %}
+            {% include 'partials/items/card.html' %}
+        {% empty %}
+            <p class="text-muted">Nenhum item encontrado.</p>
+        {% endfor %}
+    </div>
 </div>
-
 {% endblock %}

@@ -7,78 +7,82 @@
 
 {% block content %}
 
-<h2>Reportes de Perda</h2>
-<h3>Aguardando análise</h3>
-<table class="table">
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Tipo</th>
-            <th>Categoria do Item</th>
-            <th>Data e Hora da Perda</th>
-            <th>Ações</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for reporte in analise_pendente %}
+<h2>Análises de itens perdidos</h2>
+<h4>Reportes pendentes</h4>
+<div class="table-responsive">
+    <table class="table custom-table align-middle">
+        <thead>
             <tr>
-                <td>{{ reporte.id }}</td>
+                <th>Tipo</th>
+                <th>Categoria</th>
+                <th>Data e Hora da Perda</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reporte in analise_pendente %}
+                <tr>
+                    <td>{{ reporte.tipo }}</td>
+                    <td>{{ reporte.item.categoria }}</td>
+                    <td>{{ reporte.data }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if reporte.analises %}
+                                <a class="btn btn-primary btn-sm" href="{% url 'analysis:create' reporte.id %}">Retomar análise</a>
+                            {% else %}
+                                <a class="btn btn-primary btn-sm" href="{% url 'analysis:create' reporte.id %}">Iniciar análise</a>
+                            {% endif %}
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'report:detail' reporte.id %}?next={{ request.path }}">Ver detalhes</a>
+                        </div>
+                    </td>
+                </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5">Nenhum reporte pendente encontrado.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h4>Análises realizadas</h4>
+<div class="table-responsive">
+    <table class="table custom-table align-middle">
+        <thead>
+            <tr>
+                <th>Tipo</th>
+                <th>Categoria</th>
+                <th>Data e Hora da Perda</th>
+                <th>Situação</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reporte in analise_feita %}
+            <tr>
                 <td>{{ reporte.tipo }}</td>
                 <td>{{ reporte.item.categoria }}</td>
                 <td>{{ reporte.data }}</td>
+                <td>{{ reporte.analises.get_status_display }}</td>
                 <td>
-                    {% if reporte.analises %}
-                        <a class="btn btn-primary btn-sm" href="{% url 'analysis:create' reporte.id %}">Retomar análise</a>
-                    {% else %}
-                        <a class="btn btn-primary btn-sm" href="{% url 'analysis:create' reporte.id %}">Iniciar análise</a>
-                    {% endif %}
-                    <a class="btn btn-outline-primary btn-sm" href="{% url 'report:detail' reporte.id %}?next={{ request.path }}">Ver detalhes</a>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if reporte.analises %}
+                            {% if reporte.analises.status == 'CORRESPONDENCIA_ENCONTRADA' or reporte.analises.status == 'SEM_CORRESPONDENCIA' %}
+                                <a class="btn btn-warning btn-sm" href="{% url 'analysis:edit' reporte.analises.id %}">Editar análise</a>
+                            {% endif %}
+                        {% endif %}
+                        <a class="btn btn-info btn-sm" href="{% url 'analysis:view' reporte.id %}">Ver decisão</a>
+                        <a class="btn btn-outline-primary btn-sm" href="{% url 'report:detail' reporte.id %}?next={{ request.path }}">Ver detalhes</a>
+                    </div>
                 </td>
             </tr>
-        {% empty %}
-        <tr>
-            <td colspan="5">Nenhum reporte pendente encontrado.</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-<h3>Análises realizadas</h3>
-<table class="table">
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Tipo</th>
-            <th>Categoria do Item</th>
-            <th>Data e Hora da Perda</th>
-            <th>Situação</th>
-            <th>Ações</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for reporte in analise_feita %}
-        <tr>
-            <td>{{ reporte.id }}</td>
-            <td>{{ reporte.tipo }}</td>
-            <td>{{ reporte.item.categoria }}</td>
-            <td>{{ reporte.data }}</td>
-            <td>{{ reporte.analises.get_status_display }}</td>
-            <td>
-                {% if reporte.analises %}
-                    {% if reporte.analises.status == 'CORRESPONDENCIA_ENCONTRADA' or reporte.analises.status == 'SEM_CORRESPONDENCIA' %}
-                        <a class="btn btn-warning btn-sm" href="{% url 'analysis:edit' reporte.analises.id %}">Editar análise</a>
-                    {% endif %}
-                {% endif %}
-                <a class="btn btn-info btn-sm" href="{% url 'analysis:view' reporte.id %}">Ver decisão</a>
-                <a class="btn btn-outline-primary btn-sm" href="{% url 'report:detail' reporte.id %}?next={{ request.path }}">Ver detalhes</a>
-            </td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="6">Nenhum reporte com análise realizada.</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+            {% empty %}
+            <tr>
+                <td colspan="6">Nenhum reporte com análise realizada.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 
 {% endblock %}

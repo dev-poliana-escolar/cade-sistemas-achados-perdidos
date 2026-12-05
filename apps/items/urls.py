@@ -15,42 +15,6 @@ urlpatterns = [
     ),
 
     path(
-        "donations/",
-        views.donation_items,
-        name="donation_items"
-    ),
-
-    # path(
-    #     "my-items/",
-    #     views.my_items,
-    #     name="my_items"
-    # ),
-
-    # path(
-    #     "admin-items/",
-    #     views.admin_items,
-    #     name="admin_items"
-    # ),
-
-    # path(
-    #     "create/",
-    #     views.item_create,
-    #     name="create"
-    # ),
-
-    # path(
-    #     "<int:pk>/edit/",
-    #     views.item_edit,
-    #     name="edit"
-    # ),
-
-    # path(
-    #     "<int:pk>/cancel/",
-    #     views.item_cancel,
-    #     name="cancel"
-    # ),
-
-    path(
         "<int:pk>/delete/",
         views.item_delete,
         name="delete"

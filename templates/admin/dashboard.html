@@ -2,14 +2,13 @@
 
 {% block content %}
 
-<div class="card">
-
+<div id="dashboard">
    <h2>Painel Administrativo</h2>
 
-    <h3>Entregas sem confirmação</h3>
+    <h4>Entregas sem confirmação</h4>
     {% include "partials/analysis/table_pending_deliveries.html" with reportes=entregas_pendentes %}
 
-    <h3>Perdas pendentes de análise</h3>
+    <h4>Perdas pendentes de análise</h4>
     {% include "partials/analysis/table_pending_reports.html" with reportes=reportes_perdidos %}
 </div>
 

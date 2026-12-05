@@ -110,8 +110,53 @@ body.has-sidebar .main-content {
     border-radius: 2px;
     transition: transform 0.25s ease, opacity 0.2s ease;
 }
+h2{
+    font-weight:900;
+    font-size:2rem;
+    margin-bottom:2.5rem;
+}
+h4{
+    font-weight:500;
+    margin-top:1.5rem;
+    margin-bottom:1rem;
+}
 
-/* RESPONSIVO (MOBILE / TABLET) */
+/* TABLES */
+.custom-table {
+    border-collapse: separate;
+    border-spacing: 0.2rem;
+    width: 100%;
+    margin-bottom: 0;
+}
+.custom-table > :not(caption) > * > * {
+    border-bottom-width: 0;
+    box-shadow: none;
+    padding: 1rem 1rem;
+    border-radius: 0.5rem;
+}
+.custom-table thead th {
+    background-color: var(--grey-150);
+    color: var(--grey-900);
+    font-weight: 600;
+    font-size: 0.90rem;
+}
+.custom-table tbody td {
+    background-color: var(--grey-75);
+    color: var(--grey-900);
+    font-size: 0.90rem;
+    vertical-align: middle;
+}
+.custom-table tbody tr:hover td {
+    background-color: var(--grey-100);
+    transition: background-color 0.2s ease;
+}
+.custom-table td:last-child,
+.custom-table th:last-child {
+    white-space: nowrap;
+    width: 1%;
+}
+
+/* MEDIA QUERIES */
 @media (max-width: 860px) {
     .sidebar {
         position: sticky;

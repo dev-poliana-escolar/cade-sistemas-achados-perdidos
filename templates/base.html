@@ -24,10 +24,11 @@
 
 <body>
     <header class="navbar-wrapper">
+        
+        {% if user.is_authenticated %}
         <nav class="navbar" aria-label="Navegação principal">
             <span class="navbar__logo">Cadê</span>
 
-        {% if user.is_authenticated %}
             <button type="button" class="navbar-toggle" id="navToggle" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir menu">
                 <span></span>
                 <span></span>
@@ -62,8 +63,9 @@
                     </li>
                 {% endwith %}
             </ul>
-            {% endif %}
         </nav>
+        {% endif %}
+      
     </header>
 
     <main>

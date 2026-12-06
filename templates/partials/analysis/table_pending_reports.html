@@ -1,35 +1,35 @@
 {% block content %}
 
 <div class="table-responsive">
-    <table class="table table-hover align-middle">
+    <table class="table custom-table align-middle">
         <thead>
             <tr>
-                <th scope="col">ID</th>
                 <th scope="col">Tipo</th>
-                <th scope="col">Categoria do Item</th>
+                <th scope="col">Categoria</th>
                 <th scope="col">Data e Hora da Perda</th>
                 <th scope="col">Ações</th>
             </tr>
         </thead>
         <tbody>
-            {% for reporte in reportes %}
-            <tr>
-                <td><strong>#{{ reporte.id }}</strong></td>
-                <td>{{ reporte.tipo }}</td>
-                <td>{{ reporte.item.categoria }}</td>
-                <td>{{ reporte.data }}</td>
-                <td>
-                    {% if reporte.analises %}
-                        {% if reporte.analises.status == 'CORRESPONDENCIA_ENCONTRADA' or reporte.analises.status == 'SEM_CORRESPONDENCIA' %}
-                            <a href="{% url 'analysis:edit' reporte.analises.id %}" class="btn btn-warning btn-sm me-1">Editar análise</a>
-                        {% endif %}
-                    {% else %}
-                        <a href="{% url 'analysis:create' reporte.id %}" class="btn btn-primary btn-sm me-1">Iniciar análise</a>
-                    {% endif %}
+           {% for reporte in reportes %}
+                <tr>
+                    <td>{{ reporte.tipo }}</td>
+                    <td>{{ reporte.item.categoria }}</td>
+                    <td>{{ reporte.data }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if reporte.analises and reporte.analises.status == 'CORRESPONDENCIA_ENCONTRADA' or reporte.analises and reporte.analises.status == 'SEM_CORRESPONDENCIA' %}
+                                <a href="{% url 'analysis:edit' reporte.analises.id %}" class="btn btn-warning btn-sm me-1">Editar análise</a>
+                            {% elif reporte.analises %}
+                                <a href="{% url 'analysis:create' reporte.id %}" class="btn btn-primary btn-sm me-1">Retomar análise</a>
+                            {% else %}
+                                <a href="{% url 'analysis:create' reporte.id %}" class="btn btn-primary btn-sm me-1">Iniciar análise</a>
+                            {% endif %}
 
-                    <a href="{% url 'report:detail' reporte.id %}?next={{ request.path }}" class="btn btn-outline-primary btn-sm">Ver detalhes</a>
-                </td>
-            </tr>
+                            <a href="{% url 'report:detail' reporte.id %}?next={{ request.path }}" class="btn btn-outline-primary btn-sm">Ver detalhes</a>
+                        </div>
+                    </td>
+                </tr>
             {% empty %}
             <tr>
                 <td colspan="5" class="text-center text-muted py-4">Nenhum reporte pendente encontrado.</td>

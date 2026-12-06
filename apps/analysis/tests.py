@@ -1,5 +1,6 @@
 from django.test import TestCase
 from django.contrib.auth.models import User
+from django.db.models import JSONField, Value
 from django.utils import timezone
 from django.urls import reverse
 
@@ -130,6 +131,36 @@ class ExclusaoAnaliseTests(TestCase):
 
         self.assertRedirects(response, reverse("analysis:pending_reports"))
         self.assertTrue(Analise.objects.filter(pk=self.analise.pk).exists())
+
+    def test_exibir_analise_com_listas_e_objetos_de_convergencias(self):
+        self.client.force_login(self.usuario)
+        url = reverse("analysis:view", args=[self.reporte.pk])
+        comparacao = {
+            "item_candidato_id": self.item.pk,
+            "score": 78,
+            "convergencias": ["Mesma cor"],
+        }
+        casos = [
+            ({"categoria": "Fones de ouvido", "cor": "Preto"}, False),
+            ({}, False),
+            ([], False),
+            (Value(None, output_field=JSONField()), False),
+            ([comparacao], True),
+            (comparacao, True),
+        ]
+
+        for convergencias, exibe_candidato in casos:
+            with self.subTest(convergencias=convergencias):
+                Parecer.objects.filter(pk=self.parecer.pk).update(
+                    convergencias=convergencias
+                )
+                response = self.client.get(url)
+                self.assertContains(response, self.parecer.recomendacao)
+                if exibe_candidato:
+                    self.assertContains(response, "Score: 78%")
+                    self.assertContains(response, "Mesma cor")
+                else:
+                    self.assertNotContains(response, "Item com Maior Correspondência")
 
     def test_recuperacao_exige_post_e_usuario_staff(self):
         excluir_analise(self.analise.pk)

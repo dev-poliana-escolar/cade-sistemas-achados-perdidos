@@ -13,6 +13,7 @@ from apps.analysis.services import (
     excluir_analise,
     gerar_parecer,
     restaurar_analise,
+    simular_novo_parecer_ia,
 )
 from apps.analysis import ai as analysis_ai
 from .forms import EditarAnaliseForm
@@ -21,44 +22,63 @@ from .forms import EditarAnaliseForm
 @login_required
 @staff_member_required
 def edit_analysis(request, id):
-    analise = get_object_or_404(Analise, id=id)
-    
-    if request.method == "POST":
-        form = EditarAnaliseForm(request.POST, instance=analise)
-        if form.is_valid():
-            gerar_novo_parecer = request.POST.get("action") == "regerar_parecer"
-            try:
-                editar_analise(
-                    analise_id=analise.id,
-                    status=form.cleaned_data["status"],  
-                    justificativa=form.cleaned_data["justificativa"],
-                    item_encontrado=form.cleaned_data.get("item_encontrado"),  
-                    gerar_novo_parecer=gerar_novo_parecer,
-                )
-                if gerar_novo_parecer:
-                    messages.success(request, "Análise salva e novo parecer gerado por IA.")
-                    return redirect("analysis:pending_reports")
+   analise = get_object_or_404(Analise, id=id)
+   session_key = f"preview_parecer_{analise.id}"
+   preview_parecer = None
 
-                messages.success(request, "Análise atualizada com sucesso.")
-                return redirect("analysis:pending_reports")
+   if request.method == "POST":
+      action = request.POST.get("action")
+      form = EditarAnaliseForm(request.POST, instance=analise)
 
-            except ValidationError as e:
-                messages.error(request, e.message)
-            except RuntimeError as e:
-                messages.error(request, str(e))
-    else:
-        form = EditarAnaliseForm(instance=analise)
+      if action == "regerar_parecer":
+         try:
+               preview_parecer = simular_novo_parecer_ia(analise)
+               request.session[session_key] = preview_parecer
+               messages.info(
+                  request,
+                  "Novo parecer gerado para pré-visualização. "
+                  "Clique em 'Salvar Alterações' para confirmar.",
+               )
+         except RuntimeError as e:
+               messages.error(request, str(e))
+               preview_parecer = request.session.get(session_key)
+      elif action == "salvar":
+            preview_parecer = request.session.get(session_key)
+            if form.is_valid():
+               try:
+                  editar_analise(
+                        analise_id=analise.id,
+                        status=form.cleaned_data["status"],
+                        justificativa=form.cleaned_data["justificativa"],
+                        item_encontrado=form.cleaned_data.get("item_encontrado"),
+                        novo_parecer_dados=preview_parecer,
+                  )
+                  request.session.pop(session_key, None)
+                  messages.success(request, "Análise atualizada com sucesso.")
+                  return redirect("analysis:pending_reports")
 
-    return render(
-        request,
-        "analysis/edit.html",
-        {
-            "title": f"Editar Análise #{analise.id}",
-            "form": form,
-            "analise": analise,
-            "parecer": getattr(analise, "parecer", None),
-        },
-    )
+               except ValidationError as e:
+                  messages.error(request, e.message)
+               except RuntimeError as e:
+                  messages.error(request, str(e))
+   else:
+      # Ao abrir a página do zero (GET), descarta qualquer prévia não salva
+      request.session.pop(session_key, None)
+      form = EditarAnaliseForm(instance=analise)
+
+   parecer_exibido = preview_parecer or getattr(analise, "parecer", None)
+
+   return render(
+      request,
+      "analysis/edit.html",
+      {
+         "title": f"Editar Análise #{analise.id}",
+         "form": form,
+         "analise": analise,
+         "parecer": parecer_exibido,
+         "is_preview": preview_parecer is not None,
+      },
+   )
 
 @login_required
 @staff_member_required
@@ -66,8 +86,13 @@ def dashboard(request):
 
     reportes_perdidos = Reporte.objects.filter(
         tipo=Reporte.Tipo.PERDIDO,
-        analises__isnull=True
-    )
+        analises__data_exclusao__isnull=True,
+    ).exclude(
+        analises__status__in=[
+            Analise.Status.CORRESPONDENCIA_ENCONTRADA,
+            Analise.Status.SEM_CORRESPONDENCIA,
+        ]
+    ).distinct()
 
     entregas_pendentes = Reporte.objects.filter(
         tipo=Reporte.Tipo.ENCONTRADO,
@@ -82,33 +107,49 @@ def dashboard(request):
             "entregas_pendentes": entregas_pendentes,
         },
     )
+
 @login_required
 @staff_member_required
 def pending_reports(request):
     """
-    Lista todos os reportes de tipo PERDIDO com ANALISE pendente ou feita.
+    Lista todos os reportes de tipo PERDIDO com análise pendente ou feita.
     """
-    analise_perda_pendente = Reporte.objects.filter(
-        tipo=Reporte.Tipo.PERDIDO,
-        analises__isnull=True
-    ).select_related("item", "item__categoria")
+    status_finalizados = [
+        Analise.Status.CORRESPONDENCIA_ENCONTRADA,
+        Analise.Status.SEM_CORRESPONDENCIA,
+    ]
 
-    analise_perda_feita = Reporte.objects.filter(
-        tipo=Reporte.Tipo.PERDIDO,
-        analises__isnull=False
-    ).filter(
-        analises__data_exclusao__isnull=True
-    ).select_related("item", "item__categoria").prefetch_related("analises").distinct()
+    analise_perda_pendente = (
+        Reporte.objects.filter(tipo=Reporte.Tipo.PERDIDO)
+        .exclude(analises__status__in=status_finalizados)
+        .exclude(analises__data_exclusao__isnull=False)
+        .select_related("item", "item__categoria")
+        .prefetch_related("analises")
+        .distinct()
+    )
+
+    analise_perda_feita = (
+        Reporte.objects.filter(
+            tipo=Reporte.Tipo.PERDIDO,
+            analises__status__in=status_finalizados,
+            analises__data_exclusao__isnull=True,
+        )
+        .select_related("item", "item__categoria")
+        .prefetch_related("analises")
+        .distinct()
+    )
 
     mostrar_excluidas = request.GET.get("show") == "deleted"
     analise_perda_excluida = Reporte.objects.none()
     if mostrar_excluidas:
-        analise_perda_excluida = Reporte.objects.filter(
-            tipo=Reporte.Tipo.PERDIDO,
-            analises__data_exclusao__isnull=False,
-        ).select_related(
-            "item", "item__categoria"
-        ).prefetch_related("analises").distinct()
+        analise_perda_excluida = (
+            Reporte.objects.filter(
+                tipo=Reporte.Tipo.PERDIDO,
+                analises__data_exclusao__isnull=False,
+            )
+            .select_related("item", "item__categoria", "analises")
+            .distinct()
+        )
 
     return render(request, 'analysis/pending_reports.html', {
         "title": "Reportes de perda",
@@ -117,7 +158,9 @@ def pending_reports(request):
         "analise_excluida": analise_perda_excluida,
         "mostrar_excluidas": mostrar_excluidas,
     })
-    
+
+
+@login_required
 @staff_member_required
 def pending_deliveries(request):
    """
@@ -171,11 +214,27 @@ def create_analysis(request, id):
       Reporte, id=id, tipo=Reporte.Tipo.PERDIDO,
    )
 
-   analise, created = Analise.objects.get_or_create(
+   analise, created = Analise.all_objects.get_or_create(
       reporte=reporte,
-      administrador=request.user,
-      defaults={"status": Analise.Status.EM_ANALISE},
+      defaults={
+         "administrador": request.user,
+         "status": Analise.Status.EM_ANALISE
+         },
    )
+
+   if analise.data_exclusao is not None:
+      messages.error(request, "Recupere a análise excluída antes de retomá-la.")
+      return redirect("analysis:pending_reports")
+
+   if analise.status in [
+      Analise.Status.CORRESPONDENCIA_ENCONTRADA,
+      Analise.Status.SEM_CORRESPONDENCIA,
+   ]:
+      return redirect("analysis:view", reporte_id=reporte.id)
+
+   if analise.status == Analise.Status.PENDENTE:
+      analise.status = Analise.Status.EM_ANALISE
+      analise.save(update_fields=["status"])
 
    itens_encontrados = Item.objects.filter(
       status=Item.Status.NO_ESTOQUE
@@ -227,7 +286,10 @@ def create_analysis(request, id):
    comparacoes = []
 
    if parecer:
-      ids_avaliados = [c["item_candidato_id"] for c in parecer.convergencias]
+      ids_avaliados = [
+         c["item_candidato_id"]
+         for c in parecer.convergencias
+      ]
 
       itens_avaliados = {
          item.id: item
@@ -243,6 +305,18 @@ def create_analysis(request, id):
          resultado["item"] = item
          comparacoes.append(resultado)
 
+   comparacoes_por_item = {
+      comparacao["item"].id: comparacao
+      for comparacao in comparacoes
+   }
+   itens_comparacoes = [
+      {
+         "item": item,
+         "comparacao": comparacoes_por_item.get(item.id),
+      }
+      for item in itens_encontrados
+   ]
+
    return render(
       request,
       "analysis/create.html",
@@ -252,7 +326,8 @@ def create_analysis(request, id):
          "reporte": reporte,
          "itens_encontrados": itens_encontrados,
          "parecer": parecer,
-         "comparacoes": comparacoes,
+         "comparacoes_por_item": comparacoes_por_item,
+         "itens_comparacoes": itens_comparacoes,
       },
    )
 
@@ -263,16 +338,35 @@ def view_analysis(request, reporte_id):
    Exibe a análise de um reporte específico.
    """
    try:
-      analise = Analise.all_objects.get(
-         reporte=reporte_id
-         )
+      analise = Analise.all_objects.get(reporte=reporte_id)
+      parecer = getattr(analise, "parecer", None)
+
+      melhor_comparacao = None
+      item_mais_correspondente = None
+
+      convergencias = parecer.convergencias if parecer else None
+      if isinstance(convergencias, list):
+         comparacao = next(iter(convergencias), None)
+      else:
+         comparacao = convergencias
+
+      if isinstance(comparacao, dict):
+         item_id = comparacao.get("item_candidato_id")
+         score = comparacao.get("score")
+         if isinstance(item_id, int) and isinstance(score, (int, float)):
+            melhor_comparacao = comparacao
+            if score > 35:
+               item_mais_correspondente = Item.objects.filter(pk=item_id).first()
+
       return render(
          request,
          "analysis/view.html",
          {
             "title": "Analise do reporte",
             "analise": analise,
-            "parecer": getattr(analise,"parecer",None), #impede o lançamento de exceção Parecer.DoesNotExist.
+            "parecer": parecer,
+            "melhor_comparacao": melhor_comparacao,
+            "item_mais_correspondente": item_mais_correspondente,
          }
       )
    except Analise.DoesNotExist:

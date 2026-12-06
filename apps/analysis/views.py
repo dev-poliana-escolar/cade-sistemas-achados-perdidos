@@ -2,12 +2,19 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
+from django.views.decorators.http import require_POST
 from apps.report.models import Reporte
 from apps.analysis.forms import AnaliseForm
 from apps.analysis.models import Analise
 from apps.items.models import Item
 from django.contrib import messages 
-from apps.analysis.services import editar_analise, gerar_parecer, simular_novo_parecer_ia
+from apps.analysis.services import (
+    editar_analise,
+    excluir_analise,
+    gerar_parecer,
+    restaurar_analise,
+    simular_novo_parecer_ia,
+)
 from apps.analysis import ai as analysis_ai
 from .forms import EditarAnaliseForm
 
@@ -78,7 +85,8 @@ def edit_analysis(request, id):
 def dashboard(request):
 
     reportes_perdidos = Reporte.objects.filter(
-        tipo=Reporte.Tipo.PERDIDO
+        tipo=Reporte.Tipo.PERDIDO,
+        analises__data_exclusao__isnull=True,
     ).exclude(
         analises__status__in=[
             Analise.Status.CORRESPONDENCIA_ENCONTRADA,
@@ -99,40 +107,60 @@ def dashboard(request):
             "entregas_pendentes": entregas_pendentes,
         },
     )
+
 @login_required
 @staff_member_required
 def pending_reports(request):
-   """
-   Lista todos os reportes de tipo PERDIDO com análise pendente ou feita.
-   """
-   status_finalizados = [
-      Analise.Status.CORRESPONDENCIA_ENCONTRADA,
-      Analise.Status.SEM_CORRESPONDENCIA,
-   ]
+    """
+    Lista todos os reportes de tipo PERDIDO com análise pendente ou feita.
+    """
+    status_finalizados = [
+        Analise.Status.CORRESPONDENCIA_ENCONTRADA,
+        Analise.Status.SEM_CORRESPONDENCIA,
+    ]
 
-   analise_perda_pendente = (
-      Reporte.objects.filter(tipo=Reporte.Tipo.PERDIDO)
-      .exclude(analises__status__in=status_finalizados)
-      .select_related("item", "item__categoria", "analises")
-      .distinct()
-   )
+    analise_perda_pendente = (
+        Reporte.objects.filter(tipo=Reporte.Tipo.PERDIDO)
+        .exclude(analises__status__in=status_finalizados)
+        .exclude(analises__data_exclusao__isnull=False)
+        .select_related("item", "item__categoria")
+        .prefetch_related("analises")
+        .distinct()
+    )
 
-   analise_perda_feita = (
-      Reporte.objects.filter(
-         tipo=Reporte.Tipo.PERDIDO,
-         analises__status__in=status_finalizados,
-      )
-      .select_related("item", "item__categoria", "analises")
-      .distinct()
-   )
+    analise_perda_feita = (
+        Reporte.objects.filter(
+            tipo=Reporte.Tipo.PERDIDO,
+            analises__status__in=status_finalizados,
+            analises__data_exclusao__isnull=True,
+        )
+        .select_related("item", "item__categoria")
+        .prefetch_related("analises")
+        .distinct()
+    )
 
-   return render(request, 'analysis/pending_reports.html', {
-      "title": "Reportes de perda",
-      "analise_pendente": analise_perda_pendente,
-      "analise_feita": analise_perda_feita,
-   })
+    mostrar_excluidas = request.GET.get("show") == "deleted"
+    analise_perda_excluida = Reporte.objects.none()
+    if mostrar_excluidas:
+        analise_perda_excluida = (
+            Reporte.objects.filter(
+                tipo=Reporte.Tipo.PERDIDO,
+                analises__data_exclusao__isnull=False,
+            )
+            .select_related("item", "item__categoria", "analises")
+            .distinct()
+        )
 
-@login_required   
+    return render(request, 'analysis/pending_reports.html', {
+        "title": "Reportes de perda",
+        "analise_pendente": analise_perda_pendente,
+        "analise_feita": analise_perda_feita,
+        "analise_excluida": analise_perda_excluida,
+        "mostrar_excluidas": mostrar_excluidas,
+    })
+
+
+@login_required
 @staff_member_required
 def pending_deliveries(request):
    """
@@ -186,13 +214,17 @@ def create_analysis(request, id):
       Reporte, id=id, tipo=Reporte.Tipo.PERDIDO,
    )
 
-   analise, created = Analise.objects.get_or_create(
+   analise, created = Analise.all_objects.get_or_create(
       reporte=reporte,
       defaults={
          "administrador": request.user,
          "status": Analise.Status.EM_ANALISE
          },
    )
+
+   if analise.data_exclusao is not None:
+      messages.error(request, "Recupere a análise excluída antes de retomá-la.")
+      return redirect("analysis:pending_reports")
 
    if analise.status in [
       Analise.Status.CORRESPONDENCIA_ENCONTRADA,
@@ -255,7 +287,7 @@ def create_analysis(request, id):
 
    if parecer:
       ids_avaliados = [
-         c["item_candidato_id"] 
+         c["item_candidato_id"]
          for c in parecer.convergencias
       ]
 
@@ -295,7 +327,7 @@ def create_analysis(request, id):
          "itens_encontrados": itens_encontrados,
          "parecer": parecer,
          "comparacoes_por_item": comparacoes_por_item,
-         "itens_comparacoes": itens_comparacoes, 
+         "itens_comparacoes": itens_comparacoes,
       },
    )
 
@@ -306,20 +338,26 @@ def view_analysis(request, reporte_id):
    Exibe a análise de um reporte específico.
    """
    try:
-      analise = Analise.objects.get(reporte=reporte_id)
+      analise = Analise.all_objects.get(reporte=reporte_id)
       parecer = getattr(analise, "parecer", None)
 
       melhor_comparacao = None
       item_mais_correspondente = None
 
-      if parecer and parecer.convergencias:
-         melhor_comparacao = parecer.convergencias[0]
+      convergencias = parecer.convergencias if parecer else None
+      if isinstance(convergencias, list):
+         comparacao = next(iter(convergencias), None)
+      else:
+         comparacao = convergencias
 
-         if melhor_comparacao.get("score", 0) > 35:
-            item_mais_correspondente = Item.objects.filter(
-               id=melhor_comparacao.get("item_candidato_id")
-            ).first()
-      
+      if isinstance(comparacao, dict):
+         item_id = comparacao.get("item_candidato_id")
+         score = comparacao.get("score")
+         if isinstance(item_id, int) and isinstance(score, (int, float)):
+            melhor_comparacao = comparacao
+            if score > 35:
+               item_mais_correspondente = Item.objects.filter(pk=item_id).first()
+
       return render(
          request,
          "analysis/view.html",
@@ -334,3 +372,27 @@ def view_analysis(request, reporte_id):
    except Analise.DoesNotExist:
       messages.error(request, "Análise não encontrada para este reporte.")
       return redirect("analysis:dashboard")
+
+
+@login_required
+@staff_member_required
+@require_POST
+def delete_analysis(request, id):
+   analise = get_object_or_404(Analise, pk=id)
+   excluir_analise(analise.id)
+   messages.success(request, "Análise excluída com sucesso.")
+   return redirect("analysis:pending_reports")
+
+
+@login_required
+@staff_member_required
+@require_POST
+def restore_analysis(request, id):
+   analise = get_object_or_404(
+      Analise.all_objects,
+      pk=id,
+      data_exclusao__isnull=False,
+   )
+   restaurar_analise(analise.id)
+   messages.success(request, "Análise recuperada com sucesso.")
+   return redirect("analysis:pending_reports")

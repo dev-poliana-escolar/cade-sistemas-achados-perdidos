@@ -1,26 +1,27 @@
 {% extends "base.html" %}
 
 {% block title %}
-Meus Reportes
+    Meus Reportes
 {% endblock %}
 
 {% block content %}
 
 <h2>Meus Reportes</h2>
 
-{% if reportes %}
-
-    
-        <table class="table">
-             <tr>
-                    <th>Tipo</th>
-                    <th>Categoria</th>
-                    <th>Cor</th>
-                    <th>Descrição</th>
-                    <th>Local</th>
-                    <th>Data</th>
-                    <th>Ações</th>
+<div class="table-responsive">
+    <table class="table custom-table align-middle">
+        <thead>
+            <tr>
+                <th>Tipo</th>
+                <th>Categoria</th>
+                <th>Cor</th>
+                <th>Descrição</th>
+                <th>Local</th>
+                <th>Data</th>
+                <th>Ações</th>
             </tr>
+        </thead>
+        <tbody>
             {% for reporte in reportes %}
                 <tr>
                     <td>{{ reporte.get_tipo_display }}</td>
@@ -29,27 +30,26 @@ Meus Reportes
                     <td>{{ reporte.item.descricao }}</td>
                     <td>{{ reporte.local }}</td>
                     <td>{{ reporte.data }}</td>
-
                     <td>
                         <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal{{ reporte.id }}">
                             Excluir
                         </button>
                     </td>
-
                 </tr>
-
-                {% include "partials/report/delete.html" %}
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        Nenhum reporte encontrado.
+                    </td>
+                </tr>
             {% endfor %}
+        </tbody>
+    </table>
+</div>
 
-        </table>
-
-        
-    
-
-{% else %}
-
-    <p>Nenhum reporte encontrado.</p>
-
-{% endif %}
+<!-- Modais fora da tabela para manter o HTML válido -->
+{% for reporte in reportes %}
+    {% include "partials/report/delete.html" %}
+{% endfor %}
 
 {% endblock %}

@@ -1,22 +1,39 @@
 {% extends "base.html" %}
 {% load django_bootstrap5 %}
 
-{% block title %}Reportar Item{% endblock %}
+{% block title %}
+    {{ title }}
+{% endblock %}
 
 {% block content %}
+<div class="form-page-wrapper">
+    <div class="mb-4">
+        <h2 class="mb-1">Reportar Item</h2>
+        <p class="text-muted small mb-0">
+            Preencha as informações abaixo para registrar um item encontrado ou perdido.
+        </p>
+    </div>
 
-<h2>Reportar Item</h2>
+    <form method="post" enctype="multipart/form-data" class="report-form">
+        {% csrf_token %}
+        <section class="form-card">
+            <div class="form-fields-grid">
+                {% bootstrap_form reporte_form %}
+            </div>
+        </section>
+        <section class="form-card">
+            <h5 class="form-card__title">Dados do item</h5>
+            <div class="form-fields-grid">
+                {% bootstrap_form item_form %}
+            </div>
+        </section>
 
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-
-    <h3>Dados do reporte</h3>
-    {% bootstrap_form reporte_form %}
-
-    <h3>Dados do item</h3>
-    {% bootstrap_form item_form %}
-
-    <button type="submit">Reportar</button>
-</form>
-
+        <div class="form-actions">
+            <a href="javascript:history.back()" class="btn btn-outline-danger">Cancelar</a>
+            <button type="submit" class="btn btn-dark">
+                Reportar
+            </button>
+        </div>
+    </form>
+</div>
 {% endblock %}
